@@ -46,6 +46,31 @@
     });
   });
 
+  /* 発行されたログインリンクをコピーする */
+  document.querySelectorAll("[data-copy]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var src = document.querySelector("[data-copy-src]");
+      if (!src) return;
+      var text = src.textContent.trim();
+      var done = function () {
+        var was = btn.textContent;
+        btn.textContent = "コピーした";
+        setTimeout(function () { btn.textContent = was; }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, select);
+      } else { select(); }
+      function select() {
+        var r = document.createRange();
+        r.selectNodeContents(src);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(r);
+        btn.textContent = "選択したのでコピーして";
+      }
+    });
+  });
+
   /* 写真を選んだらそのまま送る */
   document.querySelectorAll('input[type=file][form]').forEach(function (input) {
     input.addEventListener("change", function () {

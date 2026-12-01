@@ -1,118 +1,112 @@
--- 澤ゼミ活動ログ — D1 スキーマ（SPEC.md 5章）
-PRAGMA foreign_keys = ON;
+-- 澤ゼミ活動ログ — Postgres スキーマ（SPEC.md 5章）
 
--- 代
 CREATE TABLE IF NOT EXISTS cohorts (
-  id          TEXT PRIMARY KEY,
-  name        TEXT NOT NULL,
-  start_date  TEXT,
-  end_date    TEXT,
-  is_current  INTEGER NOT NULL DEFAULT 0
+  id         text PRIMARY KEY,
+  name       text NOT NULL,
+  start_date date,
+  end_date   date,
+  is_current boolean NOT NULL DEFAULT false
 );
 
--- ゼミ生
 CREATE TABLE IF NOT EXISTS users (
-  id         TEXT PRIMARY KEY,
-  email      TEXT NOT NULL UNIQUE,
-  name       TEXT NOT NULL,
-  role       TEXT NOT NULL DEFAULT 'member',   -- member | editor | admin
-  cohort_id  TEXT REFERENCES cohorts(id),
-  is_active  INTEGER NOT NULL DEFAULT 1,
-  created_at TEXT NOT NULL,
-  last_login_at TEXT
+  id            text PRIMARY KEY,
+  email         text NOT NULL UNIQUE,
+  name          text NOT NULL,
+  role          text NOT NULL DEFAULT 'member',   -- member | editor | admin
+  cohort_id     text REFERENCES cohorts(id),
+  is_active     boolean NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT now(),
+  last_login_at timestamptz
 );
 
--- マジックリンクの使い捨てトークン
 CREATE TABLE IF NOT EXISTS login_tokens (
-  token_hash TEXT PRIMARY KEY,
-  email      TEXT NOT NULL,
-  expires_at TEXT NOT NULL,
-  used_at    TEXT
+  token_hash text PRIMARY KEY,
+  email      text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  used_at    timestamptz
 );
 
--- 活動ログ（親）
 CREATE TABLE IF NOT EXISTS activities (
-  id         TEXT PRIMARY KEY,
-  date       TEXT NOT NULL,
-  title      TEXT NOT NULL,
-  place      TEXT,
-  summary    TEXT NOT NULL,
-  body       TEXT,
-  kind       TEXT NOT NULL DEFAULT 'regular',  -- regular | event | visit | field | other
-  visibility TEXT NOT NULL DEFAULT 'internal', -- internal | public
-  cohort_id  TEXT REFERENCES cohorts(id),
-  created_by TEXT NOT NULL REFERENCES users(id),
-  created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  id         text PRIMARY KEY,
+  date       date NOT NULL,
+  title      text NOT NULL,
+  place      text,
+  summary    text NOT NULL,
+  body       text,
+  kind       text NOT NULL DEFAULT 'regular',
+  visibility text NOT NULL DEFAULT 'internal',    -- internal | public
+  cohort_id  text REFERENCES cohorts(id),
+  created_by text NOT NULL REFERENCES users(id),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_activities_date ON activities(date DESC);
 
--- 振り返り（公開不可。visibility カラムを持たないことで構造的に担保する）
+-- 振り返り。visibility カラムを持たないことで「公開できない」を構造で担保する（SPEC 5章）
 CREATE TABLE IF NOT EXISTS reflections (
-  id          TEXT PRIMARY KEY,
-  activity_id TEXT NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
-  user_id     TEXT NOT NULL REFERENCES users(id),
-  body        TEXT NOT NULL,
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL,
-  UNIQUE(activity_id, user_id)
+  id          text PRIMARY KEY,
+  activity_id text NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  user_id     text NOT NULL REFERENCES users(id),
+  body        text NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (activity_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_reflections_activity ON reflections(activity_id);
 
--- 写真。consent_checked が 0 のあいだは公開面に出ない
+-- 写真はファイルを持たず、Google Drive / Googleフォト等のリンクを置く。
+-- consent_checked は「写り込みを確認した」という記録で、リンク先の公開範囲は
+-- このアプリからは制御できない（SPEC 2章の注記）
 CREATE TABLE IF NOT EXISTS photos (
-  id              TEXT PRIMARY KEY,
-  activity_id     TEXT REFERENCES activities(id) ON DELETE CASCADE,
-  r2_key          TEXT NOT NULL,
-  content_type    TEXT NOT NULL,
-  caption         TEXT,
-  visibility      TEXT NOT NULL DEFAULT 'internal',
-  consent_checked INTEGER NOT NULL DEFAULT 0,
-  uploaded_by     TEXT NOT NULL REFERENCES users(id),
-  created_at      TEXT NOT NULL
+  id              text PRIMARY KEY,
+  activity_id     text REFERENCES activities(id) ON DELETE CASCADE,
+  url             text NOT NULL,
+  label           text,
+  visibility      text NOT NULL DEFAULT 'internal',
+  consent_checked boolean NOT NULL DEFAULT false,
+  added_by        text NOT NULL REFERENCES users(id),
+  created_at      timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_photos_activity ON photos(activity_id);
 
--- 澤さんからの学び（引用カード）
 CREATE TABLE IF NOT EXISTS learnings (
-  id           TEXT PRIMARY KEY,
-  activity_id  TEXT REFERENCES activities(id) ON DELETE CASCADE,
-  quote        TEXT NOT NULL,
-  context      TEXT,
-  speaker_kind TEXT NOT NULL DEFAULT 'sawa',  -- sawa | guest | member
-  speaker_name TEXT,
-  visibility   TEXT NOT NULL DEFAULT 'internal',
-  created_by   TEXT NOT NULL REFERENCES users(id),
-  created_at   TEXT NOT NULL
+  id           text PRIMARY KEY,
+  activity_id  text REFERENCES activities(id) ON DELETE CASCADE,
+  quote        text NOT NULL,
+  context      text,
+  speaker_kind text NOT NULL DEFAULT 'sawa',      -- sawa | guest | member
+  speaker_name text,
+  visibility   text NOT NULL DEFAULT 'internal',
+  created_by   text NOT NULL REFERENCES users(id),
+  created_at   timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_learnings_activity ON learnings(activity_id);
-CREATE INDEX IF NOT EXISTS idx_learnings_date ON learnings(created_at DESC);
 
--- 来訪者マスタ（人）／来訪履歴（人×回）
 CREATE TABLE IF NOT EXISTS visitors (
-  id           TEXT PRIMARY KEY,
-  name         TEXT NOT NULL,
-  org          TEXT,
-  title        TEXT,
-  note         TEXT,
-  name_public  INTEGER NOT NULL DEFAULT 0,
-  org_public   INTEGER NOT NULL DEFAULT 0,
-  title_public INTEGER NOT NULL DEFAULT 0,
-  created_at   TEXT NOT NULL
+  id           text PRIMARY KEY,
+  name         text NOT NULL,
+  org          text,
+  title        text,
+  note         text,
+  name_public  boolean NOT NULL DEFAULT false,
+  org_public   boolean NOT NULL DEFAULT false,
+  title_public boolean NOT NULL DEFAULT false,
+  created_at   timestamptz NOT NULL DEFAULT now()
 );
+
 CREATE TABLE IF NOT EXISTS visits (
-  id          TEXT PRIMARY KEY,
-  visitor_id  TEXT NOT NULL REFERENCES visitors(id) ON DELETE CASCADE,
-  activity_id TEXT NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
-  purpose     TEXT,
-  created_at  TEXT NOT NULL,
-  UNIQUE(visitor_id, activity_id)
+  id          text PRIMARY KEY,
+  visitor_id  text NOT NULL REFERENCES visitors(id) ON DELETE CASCADE,
+  activity_id text NOT NULL REFERENCES activities(id) ON DELETE CASCADE,
+  purpose     text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (visitor_id, activity_id)
 );
 
 -- ゼミ開催予定日。カレンダーで「記録の抜け」を出すために使う
 CREATE TABLE IF NOT EXISTS schedule (
-  date       TEXT PRIMARY KEY,
-  label      TEXT,
-  cohort_id  TEXT REFERENCES cohorts(id),
-  created_at TEXT NOT NULL
+  date       date PRIMARY KEY,
+  label      text,
+  cohort_id  text REFERENCES cohorts(id),
+  created_at timestamptz NOT NULL DEFAULT now()
 );

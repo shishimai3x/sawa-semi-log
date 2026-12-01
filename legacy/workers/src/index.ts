@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { getCookie } from "hono/cookie";
 import * as A from "./auth";
 import * as U from "./ui";
@@ -6,7 +7,6 @@ import { renderTimeline, renderCalendar, renderActivity, renderNewActivity, rend
 
 export type Env = {
   DB: D1Database;
-  PHOTOS: R2Bucket;
   ASSETS: Fetcher;
   APP_NAME: string;
   MEMBER_COUNT: string;
@@ -38,16 +38,22 @@ app.use("*", async (c, next) => {
 
 function requireUser(c: any): U.User {
   const u = c.get("user") as U.User | null;
-  if (!u) throw new Response(null, { status: 302, headers: { Location: "/login" } });
+  // 生の Response を throw すると Hono が Error にくるんでしまい 500 になる。
+  // HTTPException の res は Hono がそのまま返す
+  if (!u)
+    throw new HTTPException(302, {
+      res: new Response(null, { status: 302, headers: { Location: "/login" } }),
+    });
   return u;
 }
 function requireEditor(c: any): U.User {
   const u = requireUser(c);
-  if (u.role !== "editor" && u.role !== "admin") throw new Response("権限がありません", { status: 403 });
+  if (u.role !== "editor" && u.role !== "admin")
+    throw new HTTPException(403, { message: "この操作は運営だけができます" });
   return u;
 }
 app.onError((err, c) => {
-  if (err instanceof Response) return err;
+  if (err instanceof HTTPException) return err.getResponse();
   console.error(err);
   return c.text("エラーが発生しました", 500);
 });
@@ -108,9 +114,10 @@ app.post("/login", async (c) => {
   const sent = await A.sendMagicLink(c.env, email, link);
   const q = new URLSearchParams({ sent: email });
   if (!sent) {
-    // 本番ではリンクを画面に出さない。メールが送れないなら送れないと言う
+    // リンクを要求した人に画面で見せてよいのはローカル開発だけ。
+    // 本番で見せると、登録済みのアドレスを知っている人が誰でもそのアカウントに入れてしまう
     if (c.env.ENVIRONMENT === "production")
-      return back(c, "/login", "いまメールを送れませんでした。運営に連絡してください");
+      return back(c, "/login", "いまメールを送れません。運営にログインリンクの発行を頼んでください");
     q.set("dev", link);
   }
   return c.redirect(`/login?${q}`, 303);
@@ -238,36 +245,34 @@ app.post("/app/activities/:id/visitor", async (c) => {
   return back(c, `/app/activities/${aid}`, "来訪者を追加しました");
 });
 
-/* ── 写真 ─────────────────────────────────────────── */
-app.post("/app/activities/:id/photos", async (c) => {
+/* ── 写真（外部リンク） ───────────────────────────── */
+app.post("/app/activities/:id/photo-link", async (c) => {
   const user = requireUser(c);
   const aid = c.req.param("id");
-  if (!c.env.PHOTOS) return back(c, `/app/activities/${aid}`, "写真の保存先（R2）がまだ有効になっていません");
-  const body = await c.req.parseBody({ all: true });
-  const raw = body["photos"];
-  const files = (Array.isArray(raw) ? raw : [raw]).filter((f): f is File => f instanceof File && f.size > 0);
-  if (!files.length) return back(c, `/app/activities/${aid}`, "写真が選ばれていません");
-  for (const file of files) {
-    const pid = A.id("p");
-    const key = `${aid}/${pid}`;
-    await c.env.PHOTOS.put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type || "image/jpeg" } });
-    await c.env.DB.prepare(
-      "INSERT INTO photos (id,activity_id,r2_key,content_type,consent_checked,visibility,uploaded_by,created_at) VALUES (?,?,?,?,0,'internal',?,?)"
-    ).bind(pid, aid, key, file.type || "image/jpeg", user.id, now()).run();
+  const f = await c.req.parseBody();
+  const raw = String(f.url || "").trim();
+  if (!raw) return back(c, `/app/activities/${aid}`, "リンクを入力してください");
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return back(c, `/app/activities/${aid}`, "リンクの形式が正しくありません");
   }
-  return back(c, `/app/activities/${aid}`, `${files.length}枚を未確認として追加しました`);
+  if (url.protocol !== "https:" && url.protocol !== "http:")
+    return back(c, `/app/activities/${aid}`, "http(s) のリンクだけ登録できます");
+  await c.env.DB.prepare(
+    "INSERT INTO photos (id,activity_id,url,label,visibility,consent_checked,added_by,created_at) VALUES (?,?,?,?,'internal',0,?,?)"
+  ).bind(A.id("p"), aid, url.toString(), String(f.label || "").trim() || null, user.id, now()).run();
+  return back(c, `/app/activities/${aid}`, "写真リンクを追加しました（未確認）");
 });
 
-app.get("/app/photos/:pid", async (c) => {
+app.post("/app/photos/:pid/delete", async (c) => {
   requireUser(c);
-  if (!c.env.PHOTOS) return c.notFound();
-  const p = await c.env.DB.prepare("SELECT r2_key,content_type FROM photos WHERE id=?").bind(c.req.param("pid")).first<any>();
+  const pid = c.req.param("pid");
+  const p = await c.env.DB.prepare("SELECT activity_id FROM photos WHERE id=?").bind(pid).first<any>();
   if (!p) return c.notFound();
-  const obj = await c.env.PHOTOS.get(p.r2_key);
-  if (!obj) return c.notFound();
-  return new Response(obj.body, {
-    headers: { "Content-Type": p.content_type, "Cache-Control": "private, max-age=3600" },
-  });
+  await c.env.DB.prepare("DELETE FROM photos WHERE id=?").bind(pid).run();
+  return back(c, `/app/activities/${p.activity_id}`, "写真リンクを外しました");
 });
 
 app.post("/app/photos/:pid/consent", async (c) => {
@@ -304,6 +309,14 @@ app.get("/app/guide", (c) => c.html(renderGuide(c.env, requireUser(c))));
 
 app.get("/app/admin", async (c) => c.html(await renderAdmin(c.env, requireEditor(c), c.req.query("m") || null)));
 
+/** 使い捨てのログインリンクを1本作る。運営がLINE等で本人に手渡しする */
+async function issueLink(c: any, email: string): Promise<string> {
+  const token = A.randomToken();
+  await c.env.DB.prepare("INSERT INTO login_tokens (token_hash,email,expires_at) VALUES (?,?,?)")
+    .bind(await A.sha256hex(token), email, A.inviteExpiry()).run();
+  return `${new URL(c.req.url).origin}/auth/callback?token=${token}`;
+}
+
 app.post("/app/admin/invite", async (c) => {
   const user = requireEditor(c);
   if (user.role !== "admin") return back(c, "/app/admin", "招待できるのは管理者だけです");
@@ -318,7 +331,29 @@ app.post("/app/admin/invite", async (c) => {
   } catch {
     return back(c, "/app/admin", "そのメールアドレスはすでに登録されています");
   }
-  return back(c, "/app/admin", `${name} を招待しました。本人が /login からログインできます`);
+  const url = await issueLink(c, email);
+  return c.html(await renderAdmin(c.env, user, null, { name, url, fresh: true }));
+});
+
+app.post("/app/admin/rename", async (c) => {
+  const user = requireEditor(c);
+  if (user.role !== "admin") return back(c, "/app/admin", "表示名を変えられるのは管理者だけです");
+  const f = await c.req.parseBody();
+  const email = String(f.email || "").trim().toLowerCase();
+  const name = String(f.name || "").trim();
+  if (!name) return back(c, "/app/admin", "表示名を入力してください");
+  await c.env.DB.prepare("UPDATE users SET name=? WHERE email=?").bind(name, email).run();
+  return back(c, "/app/admin", `表示名を ${name} に変えました`);
+});
+
+app.post("/app/admin/relink", async (c) => {
+  const user = requireEditor(c);
+  if (user.role !== "admin") return back(c, "/app/admin", "リンクを発行できるのは管理者だけです");
+  const email = String((await c.req.parseBody()).email || "").trim().toLowerCase();
+  const target = await c.env.DB.prepare("SELECT name FROM users WHERE email=? AND is_active=1").bind(email).first<{ name: string }>();
+  if (!target) return back(c, "/app/admin", "そのメンバーが見つかりません");
+  const url = await issueLink(c, email);
+  return c.html(await renderAdmin(c.env, user, null, { name: target.name, url, fresh: false }));
 });
 
 app.post("/app/admin/schedule", async (c) => {

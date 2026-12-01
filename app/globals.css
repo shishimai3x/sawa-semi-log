@@ -1,4 +1,6 @@
-/* ══════════════════════════════════════════════════════
+@import "tailwindcss";
+
+/* ======================================================
    澤ゼミ活動ログ — デザインシステム
    トークン → プリミティブ → コンポーネント → 画面 の順
    ══════════════════════════════════════════════════════ */
@@ -253,18 +255,24 @@ a.card:active,button.card:active{transform:scale(.995)}
 .dmeta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px;font-size:12px;color:var(--ink-3)}
 .dsum{margin-top:15px;font-size:14.5px;line-height:1.92;white-space:pre-wrap}
 
-.photos{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}
-.ph{position:relative;aspect-ratio:1;border-radius:var(--r-sm);border:1px solid var(--rule);overflow:hidden;
-  background:var(--raise);display:grid;place-items:center}
-.ph img{width:100%;height:100%;object-fit:cover}
-.ph .cs{position:absolute;left:5px;right:5px;bottom:5px;border-radius:5px;padding:3px 0;text-align:center;
-  font-family:var(--num);font-size:9px;font-weight:700;letter-spacing:.04em;border:none;width:auto;cursor:pointer}
-.ph .cs.ok{background:var(--accent);color:var(--on-accent)}
-.ph .cs.no{background:var(--flag);color:#fff}
-.ph .cs:hover{filter:brightness(1.12)}
-.ph.add{border:1px dashed color-mix(in srgb,var(--accent) 45%,var(--rule));background:none;color:var(--accent);
-  font-size:11.5px;font-weight:700;text-decoration:none;display:grid;place-items:center;transition:background .14s}
-.ph.add:hover{background:var(--accent-2)}
+/* 写真は外部リンク（Google Drive / Googleフォト） */
+.plink{display:flex;align-items:center;gap:9px;border:1px solid var(--rule);background:var(--sheet);
+  border-radius:var(--r);padding:11px 12px;min-width:0}
+.plink .t{flex:1;min-width:0;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:2px}
+.plink .n{font-size:13.5px;font-weight:700;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plink .h{font-family:var(--num);font-size:11px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plink .t:hover .n{color:var(--accent)}
+.plink .cs{flex:none;font-family:var(--num);font-size:9.5px;font-weight:700;letter-spacing:.05em;padding:4px 9px;
+  border-radius:6px;border:none;cursor:pointer}
+.plink .cs.ok{background:var(--accent-2);color:var(--accent)}
+.plink .cs.no{background:var(--flag-2);color:var(--flag)}
+.plink .cs:hover{filter:brightness(.96)}
+.plink .x{flex:none;width:26px;height:26px;border-radius:7px;color:var(--ink-3);display:grid;place-items:center;
+  font-size:15px;line-height:1}
+.plink .x:hover{background:var(--flag-2);color:var(--flag)}
+.rename{display:flex;gap:5px;align-items:center}
+.rename input{padding:5px 8px;font-size:12.5px;border-radius:7px;width:100px;background:var(--sink)}
+.rename button{font-size:11.5px;font-weight:700;color:var(--accent);white-space:nowrap}
 
 .vis{display:flex;align-items:flex-start;gap:11px;padding-block:10px;border-bottom:1px solid var(--rule-2)}
 .vis:last-child{border-bottom:none}
@@ -386,3 +394,32 @@ details.disc>summary:hover{background:var(--raise)}
 details.disc[open]>summary{border-bottom:1px solid var(--rule-2)}
 details.disc>.form{padding:16px 15px 18px}
 details.disc>.form .btn{width:100%}
+
+/* ── 発行されたログインリンク ───────────────────────── */
+.issued{border:1px solid color-mix(in srgb,var(--brass) 38%,var(--rule));background:var(--brass-2);
+  border-radius:var(--r-lg);padding:16px;margin-bottom:22px}
+.issued .k{font-family:var(--num);font-size:10.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--brass);margin-bottom:9px}
+.issued p{font-size:13px;line-height:1.75;color:var(--ink-2)}
+.issued p b{color:var(--ink);font-weight:700}
+.issued .warn{margin-top:10px;font-size:11.5px;color:var(--flag);line-height:1.68}
+.linkbox{display:flex;align-items:center;gap:9px;margin-top:11px;padding:11px 12px;background:var(--sheet);
+  border:1px solid var(--rule);border-radius:var(--r);flex-wrap:wrap}
+.linkbox code{flex:1;min-width:0;font-family:var(--num);font-size:11.5px;line-height:1.6;word-break:break-all;
+  color:var(--ink-2);background:none;padding:0}
+.linkbox .btn{flex:none}
+
+/* ── メンバーカード ─────────────────────────────────── */
+.mcard{border:1px solid var(--rule);background:var(--sheet);border-radius:var(--r-lg);padding:13px 14px;
+  display:flex;flex-direction:column;gap:11px;min-width:0}
+.mcard .top{display:flex;align-items:center;gap:11px;min-width:0}
+.mcard .who{flex:1;min-width:0}
+.mcard .n{font-size:14px;font-weight:700;line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard .e{font-family:var(--num);font-size:11.5px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcard .bot{display:flex;align-items:center;gap:9px 14px;flex-wrap:wrap;padding-top:11px;
+  border-top:1px solid var(--rule-2);font-size:11.5px;color:var(--ink-3)}
+.mcard .bot .tnum{margin-right:auto}
+.rename{display:flex;gap:6px;align-items:center;min-width:0}
+.rename input{padding:6px 9px;font-size:12.5px;border-radius:8px;width:112px;background:var(--sink)}
+.rename button{font-size:11.5px;font-weight:700;color:var(--accent);white-space:nowrap}
+.rename button:hover{text-decoration:underline}

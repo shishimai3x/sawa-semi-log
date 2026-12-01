@@ -88,6 +88,11 @@ export function tokenExpiry(): string {
   return new Date(Date.now() + TOKEN_MINUTES * 60_000).toISOString();
 }
 
+/** 運営が手渡しするリンクの期限。メールより長く持たせる（LINE等で送る前提） */
+export function inviteExpiry(): string {
+  return new Date(Date.now() + 7 * 864e5).toISOString();
+}
+
 /** Resend が設定されていれば送る。未設定なら false を返し、呼び出し側が画面にリンクを出す（開発時） */
 export async function sendMagicLink(env: any, to: string, url: string): Promise<boolean> {
   if (!env.RESEND_API_KEY) return false;

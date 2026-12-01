@@ -5,24 +5,28 @@
 ゼミ紹介をするときに、ここから素材を引っ張り出すのが最短ルートになっている状態をつくる。
 特定の人だけでなく、みんなが日頃から追加・確認でき、今の代だけでなく今後の澤ゼミでも使われること。
 
+**本番: https://sawa-semi-log.vercel.app**
+
 ## 中身
 
 | | |
 |---|---|
 | [SPEC.md](SPEC.md) | 仕様書 v0.1。目的・二層構造・情報構造・データモデル・画面仕様・フェーズ分け・未決事項 |
 | [mock.html](mock.html) | 触れるモック。ブラウザで開くだけで動く（ダミーデータ・サーバ不要） |
-| `src/` `public/` `schema.sql` | 本番アプリ。Cloudflare Workers + D1 + R2 |
+| `app/` `components/` `lib/` | 本番アプリ。Next.js (App Router) + Neon Postgres on Vercel |
+| `legacy/workers/` | 最初に作った Cloudflare Workers 版。参照用 |
 
-## いま動くもの（フェーズ1 + カレンダー）
+## 動くもの（フェーズ1 + カレンダー）
 
 - メールのマジックリンクでログイン（パスワードなし・招待制）
+- 運営がワンタイムのログインリンクを発行して手渡しできる（メール未設定でも人を増やせる）
 - タイムライン: 活動ログ・学び・写真を日付レールに並べる。自分の未記入が上に出る
 - カレンダー: ゼミ開催日と記録を突き合わせ、**開催日なのに活動ログがない日を「抜け」として赤く出す**
-- 活動詳細: 3行要約 / 写真 / 来訪者 / 澤さんからの学び / 振り返り
+- 活動詳細: 3行要約 / 写真リンク / 来訪者 / 澤さんからの学び / 振り返り
 - 振り返り: 1活動1人1件。**公開できない**（`reflections` に visibility カラムを置いていない）
-- 写真: R2に保存。写り込み確認済になるまで公開対象に数えない
+- 写真: Google Drive 等の共有リンクを登録する。確認フラグは記録で、実際の公開範囲はリンク先の設定次第
 - 公開切替（運営のみ）: 何が出て何が出ないかを一覧で見せてから切り替える
-- 運営: メンバー招待・権限・ゼミ開催日の登録。管理者が1人だと警告が出る
+- 運営: メンバー招待・表示名変更・リンク発行・ゼミ開催日の登録。管理者が1人だと警告が出る
 
 公開層（ログイン不要で見えるページ）はフェーズ2。まず内部で「書かれるか」を確かめる。
 
@@ -30,63 +34,31 @@
 
 ```
 npm install
-npm run db:local
+npx vercel link
+npx vercel env pull .env.local
+npm run db:push
 npm run dev
 ```
 
-http://localhost:8788 を開く。**最初にログインした人が自動で admin になる**（以降は招待制）。
-メール送信が未設定のあいだは、ログイン用リンクが画面にそのまま出る。
+http://localhost:3000 を開く。ローカルでは `APP_ENV` が production でないため、
+メール未設定でもログインリンクが画面に出る。
 
-## 本番
+## 環境変数
 
-**https://sawa-semi-log.202505q.workers.dev**
+| 名前 | 用途 |
+|---|---|
+| `DATABASE_URL` | Neon。Vercelの Neon 連携が自動で入れる |
+| `SESSION_SECRET` | セッションクッキーの署名鍵。本番では必須 |
+| `APP_ENV` | `production` のとき、メールを送れなくてもログインリンクを画面に出さない |
+| `MEMBER_COUNT` | 振り返りメーターの分母。ゼミの人数 |
+| `RESEND_API_KEY` | 入れるとマジックリンクがメールで届く。未設定なら運営がリンクを手渡しする |
+| `MAIL_FROM` | 送信元アドレス。Resend で検証済みのドメインである必要がある |
 
-デプロイ済み。D1（`sawa-semi-log`）と `SESSION_SECRET` は設定済み。
-残り2つ:
+## 共同開発
 
-- **R2 が未有効。** 写真だけ使えない。ダッシュボードで R2 を有効にしたあと
-  `npx wrangler r2 bucket create sawa-semi-log-photos` を実行し、`wrangler.jsonc` の
-  `r2_buckets` のコメントを外して再デプロイする
-- **メール送信が未設定。** `ENVIRONMENT` を `development` のままにしてあるので、
-  ログイン用リンクは画面に出る。Resend を設定して `production` に切り替える
-
-## はじめから作り直すとき
-
-Cloudflareにログインした状態で、上から順に。
-
-```
-npx wrangler login
-```
-
-```
-npx wrangler d1 create sawa-semi-log
-```
-
-出てきた `database_id` を `wrangler.jsonc` の `PLACEHOLDER` と差し替える。
-
-```
-npx wrangler r2 bucket create sawa-semi-log-photos
-```
-
-```
-npm run db:remote
-```
-
-```
-npx wrangler secret put SESSION_SECRET
-```
-
-```
-npx wrangler secret put RESEND_API_KEY
-```
-
-`SESSION_SECRET` はランダムな長い文字列（`openssl rand -base64 32`）。未設定だと開発用の固定値になるので、本番では必ず入れる。
-`RESEND_API_KEY` を入れるとマジックリンクがメールで届く。未設定なら画面にリンクが出たままになる。
-`wrangler.jsonc` の `ENVIRONMENT` を `production` にすると、メールを送れなかったときに画面へリンクを出さなくなる。あわせて `MAIL_FROM` を送信元アドレスに、`MEMBER_COUNT` をゼミの人数に変える。
-
-```
-npm run deploy
-```
+- `main` に直接pushせず、ブランチを切ってPull Requestを出す
+- VercelがPRごとにプレビューURLを作るので、そこで確認してからマージする
+- スキーマを変えたら `schema.sql` を更新し、`npm run db:push` を流す
 
 ## まだ決めていないこと
 

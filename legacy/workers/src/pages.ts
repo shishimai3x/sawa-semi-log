@@ -1,7 +1,7 @@
 import * as U from "./ui";
 
 type Env = {
-  DB: D1Database; PHOTOS: R2Bucket; APP_NAME: string; MEMBER_COUNT: string; ENVIRONMENT: string;
+  DB: D1Database; APP_NAME: string; MEMBER_COUNT: string; ENVIRONMENT: string;
 };
 const esc = U.esc;
 
@@ -243,18 +243,34 @@ export async function renderActivity(env: Env, user: U.User, id: string, msg: st
       <span class="tnum">振り返り ${refl.length}/${members}</span></div>
     <p class="dsum">${esc(a.summary)}</p></div>`;
 
-  /* 写真 */
+  /* 写真（Google Drive などのリンク） */
   body += `<section class="sec"><div class="shead"><h3>Photos <em>写真</em></h3><span class="cnt">${photos.length}</span></div>
-    <div class="photos">${photos
-      .map((p: any) => `<div class="ph"><img src="/app/photos/${p.id}" alt="" loading="lazy">
-        ${isEditor
-          ? `<form method="post" action="/app/photos/${p.id}/consent"><button class="cs ${p.consent_checked ? "ok" : "no"}" type="submit">${p.consent_checked ? "確認済" : "未確認"}</button></form>`
-          : `<span class="cs ${p.consent_checked ? "ok" : "no"}">${p.consent_checked ? "確認済" : "未確認"}</span>`}
-      </div>`).join("")}
-      <label class="ph add">+ 追加<input type="file" name="photos" accept="image/*" multiple hidden form="photoform"></label>
-    </div>
-    <form id="photoform" method="post" action="/app/activities/${id}/photos" enctype="multipart/form-data" data-autosubmit style="margin-top:10px"></form>
-    ${unconfirmed ? `<p class="whisper" style="margin-top:11px">写り込み未確認の ${unconfirmed}枚は公開面に出ません。${isEditor ? "バッジを押すと確認済にできます（運営のみ）。" : ""}</p>` : ""}
+    ${photos.length
+      ? `<div class="stack tight">${photos.map((p: any) => {
+          let host = "";
+          try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch { host = "リンク"; }
+          return `<div class="plink">
+            <a class="t" href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">
+              <span class="n">${esc(p.label || "写真アルバム")}</span>
+              <span class="h">${esc(host)} ↗</span></a>
+            ${isEditor
+              ? `<form method="post" action="/app/photos/${p.id}/consent"><button class="cs ${p.consent_checked ? "ok" : "no"}" type="submit">${p.consent_checked ? "確認済" : "未確認"}</button></form>
+                 <form method="post" action="/app/photos/${p.id}/delete"><button class="x" type="submit" aria-label="外す">×</button></form>`
+              : `<span class="cs ${p.consent_checked ? "ok" : "no"}">${p.consent_checked ? "確認済" : "未確認"}</span>`}
+          </div>`;
+        }).join("")}</div>`
+      : `<p class="empty">写真はまだありません。Google Drive や Google フォトのアルバムを共有リンクにして貼ってください。</p>`}
+    <details class="disc"><summary>写真リンクを追加</summary>
+      <form class="form" method="post" action="/app/activities/${id}/photo-link">
+        <div class="field"><label>URL <span class="jp">共有リンク</span><span class="req">必須</span></label>
+          <input type="text" name="url" required autocomplete="off" placeholder="https://drive.google.com/...">
+          <p class="hint">Drive側で「リンクを知っている人」の共有設定にしてから貼ってください。</p></div>
+        <div class="field"><label>Label <span class="jp">ラベル</span><span class="opt">任意</span></label>
+          <input type="text" name="label" autocomplete="off" placeholder="第9回ゼミ 当日の写真"></div>
+        <button class="btn" type="submit">追加する</button>
+      </form></details>
+    <p class="whisper" style="margin-top:11px">写り込みの確認フラグは<b>記録だけ</b>です。実際に誰が見られるかは Drive 側の共有設定で決まります。
+      確認が済むまで、共有範囲をゼミ内に絞っておいてください。${unconfirmed ? `いま未確認が ${unconfirmed}件あります。` : ""}</p>
   </section>`;
 
   /* 来訪者 */
@@ -340,11 +356,11 @@ export async function renderPublish(env: Env, user: U.User, id: string) {
   const no = ph.length - ok;
   const lpub = lr.filter((l: any) => l.visibility === "public").length;
 
-  const yes: [string, string][] = [["活動タイトルと3行要約", ""], [`写真 ${ok}枚`, "写り込み確認済のものだけ"]];
+  const yes: [string, string][] = [["活動タイトルと3行要約", ""], [`写真リンク ${ok}件`, "写り込み確認済のものだけ"]];
   if (lr.length) yes.push([`学び ${lpub}件`, "公開フラグを立てたものだけ"]);
   if (vi?.n) yes.push([`来訪者 ${vi.n}名`, "公開可に設定した項目だけ"]);
   const nope: [string, string][] = [[`振り返り ${rf?.n ?? 0}件`, "仕様として公開できません"]];
-  if (no) nope.push([`写真 ${no}枚`, "写り込み未確認"]);
+  if (no) nope.push([`写真リンク ${no}件`, "写り込み未確認"]);
   if (lr.length - lpub) nope.push([`学び ${lr.length - lpub}件`, "公開フラグが立っていません"]);
 
   const row = (r: [string, string], kind: "yes" | "no") =>
@@ -399,7 +415,12 @@ export async function renderMe(env: Env, user: U.User, msg: string | null, membe
 }
 
 /* ══ 運営 ═══════════════════════════════════════════ */
-export async function renderAdmin(env: Env, user: U.User, msg: string | null) {
+export async function renderAdmin(
+  env: Env,
+  user: U.User,
+  msg: string | null,
+  issued?: { name: string; url: string; fresh: boolean }
+) {
   const users = (await env.DB.prepare("SELECT name,email,role,last_login_at FROM users ORDER BY created_at").all<any>()).results ?? [];
   const sched = (await env.DB.prepare("SELECT date,label FROM schedule ORDER BY date DESC LIMIT 24").all<any>()).results ?? [];
   const admins = users.filter((u: any) => u.role === "admin").length;
@@ -409,24 +430,43 @@ export async function renderAdmin(env: Env, user: U.User, msg: string | null) {
   body += `<div class="pagehead"><p class="eyebrow">Admin</p><h1>運営</h1>
     <p class="lede">メンバー、ゼミ開催日、公開待ちの確認。</p></div>`;
 
+  if (issued)
+    body += `<div class="issued">
+      <div class="k">${issued.fresh ? "招待しました" : "ログインリンクを再発行しました"} — ${esc(issued.name)}</div>
+      <p>このリンクを本人に渡してください。<b>1回使うと無効</b>になり、7日で切れます。</p>
+      <div class="linkbox"><code data-copy-src>${esc(issued.url)}</code>
+        <button type="button" class="btn sm" data-copy>コピー</button></div>
+      <p class="warn">リンクを持っている人はそのアカウントとしてログインできます。本人にだけ、1対1で渡してください。</p>
+    </div>`;
+
   if (admins < 2)
     body += `<div class="flash err"><span>管理者が ${admins}人です。代替わりで引き継げなくなるため、2人以上にしてください（SPEC 10章）。</span></div>`;
   if (pending?.n)
     body += `<div class="flash ok"><span>写り込み未確認の写真が ${pending.n}枚あります。活動ログから確認できます。</span></div>`;
 
   body += `<section class="sec"><div class="shead"><h3>Members <em>メンバー</em></h3><span class="cnt">${users.length}</span></div>
-    <div class="tablewrap"><table><thead><tr><th>名前</th><th>メール</th><th>権限</th><th>最終ログイン</th></tr></thead><tbody>
-    ${users.map((u: any) => `<tr><td>${esc(u.name)}</td><td style="color:var(--ink-3)">${esc(u.email)}</td>
-      <td>${U.badge(u.role, u.role === "member" ? "int" : "pub")}</td>
-      <td class="tnum" style="color:var(--ink-3)">${u.last_login_at ? esc(u.last_login_at.slice(0, 10)) : "—"}</td></tr>`).join("")}
-    </tbody></table></div></section>`;
+    <div class="stack tight">${users.map((u: any) => `<div class="mcard">
+      <div class="top">${U.avatar(u.name)}
+        <div class="who"><div class="n">${esc(u.name)}</div><div class="e">${esc(u.email)}</div></div>
+        ${U.badge(u.role, u.role === "member" ? "int" : "pub")}</div>
+      <div class="bot"><span class="tnum">${u.last_login_at ? "最終ログイン " + esc(u.last_login_at.slice(0, 10)) : "未ログイン"}</span>
+        ${user.role === "admin"
+          ? `<form class="rename" method="post" action="/app/admin/rename">
+               <input type="hidden" name="email" value="${esc(u.email)}">
+               <input type="text" name="name" value="${esc(u.name)}" aria-label="${esc(u.name)} の表示名">
+               <button type="submit">名前を変える</button></form>
+             <form method="post" action="/app/admin/relink">
+               <input type="hidden" name="email" value="${esc(u.email)}">
+               <button class="linkbtn" type="submit">リンク発行</button></form>`
+          : ""}</div>
+    </div>`).join("")}</div></section>`;
 
   if (user.role === "admin")
     body += `<section class="sec"><details class="disc" open><summary>メンバーを招待する</summary>
       <form class="form" method="post" action="/app/admin/invite">
         <div class="field"><label>Email <span class="jp">メールアドレス</span><span class="req">必須</span></label>
           <input type="email" name="email" required placeholder="you@example.com">
-          <p class="hint">卒業後も使えるよう、大学メールに限定していません（SPEC 8章）。</p></div>
+          <p class="hint">卒業後も使えるよう、大学メールに限定していません（SPEC 8章）。メール送信を設定するまでは、発行されたリンクをLINEなどで本人に渡してください。</p></div>
         <div class="field"><label>Name <span class="jp">名前</span><span class="opt">任意</span></label><input type="text" name="name"></div>
         <div class="field"><label>Role <span class="jp">権限</span></label>
           <select name="role"><option value="member">member — 投稿と閲覧</option>
