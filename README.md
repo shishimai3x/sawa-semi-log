@@ -69,7 +69,7 @@ npx wrangler secret put RESEND_API_KEY
 
 `SESSION_SECRET` はランダムな長い文字列（`openssl rand -base64 32`）。未設定だと開発用の固定値になるので、本番では必ず入れる。
 `RESEND_API_KEY` を入れるとマジックリンクがメールで届く。未設定なら画面にリンクが出たままになる。
-`wrangler.jsonc` の `MAIL_FROM` を送信元アドレスに、`MEMBER_COUNT` をゼミの人数に、`ENVIRONMENT` を `production` に変える。
+`wrangler.jsonc` の `ENVIRONMENT` を `production` にすると、メールを送れなかったときに画面へリンクを出さなくなる。あわせて `MAIL_FROM` を送信元アドレスに、`MEMBER_COUNT` をゼミの人数に変える。
 
 ```
 npm run deploy

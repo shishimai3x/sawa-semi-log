@@ -107,7 +107,12 @@ app.post("/login", async (c) => {
   const link = `${url.origin}/auth/callback?token=${token}`;
   const sent = await A.sendMagicLink(c.env, email, link);
   const q = new URLSearchParams({ sent: email });
-  if (!sent) q.set("dev", link);
+  if (!sent) {
+    // 本番ではリンクを画面に出さない。メールが送れないなら送れないと言う
+    if (c.env.ENVIRONMENT === "production")
+      return back(c, "/login", "いまメールを送れませんでした。運営に連絡してください");
+    q.set("dev", link);
+  }
   return c.redirect(`/login?${q}`, 303);
 });
 
