@@ -13,9 +13,13 @@
     "MAIL_FROM": "noreply@example.com"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "sawa-semi-log", "database_id": "PLACEHOLDER" }
+    { "binding": "DB", "database_name": "sawa-semi-log", "database_id": "ab72810a-4b99-4d77-8b50-74d4776645a1" }
   ],
-  "r2_buckets": [
-    { "binding": "PHOTOS", "bucket_name": "sawa-semi-log-photos" }
-  ]
+  // 写真を使うときは、Cloudflareダッシュボードで R2 を有効化し、
+  //   npx wrangler r2 bucket create sawa-semi-log-photos
+  // を実行してから、次の2行のコメントを外す
+  // "r2_buckets": [
+  //   { "binding": "PHOTOS", "bucket_name": "sawa-semi-log-photos" }
+  // ]
+  "r2_buckets": []
 }

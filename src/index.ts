@@ -242,6 +242,7 @@ app.post("/app/activities/:id/visitor", async (c) => {
 app.post("/app/activities/:id/photos", async (c) => {
   const user = requireUser(c);
   const aid = c.req.param("id");
+  if (!c.env.PHOTOS) return back(c, `/app/activities/${aid}`, "写真の保存先（R2）がまだ有効になっていません");
   const body = await c.req.parseBody({ all: true });
   const raw = body["photos"];
   const files = (Array.isArray(raw) ? raw : [raw]).filter((f): f is File => f instanceof File && f.size > 0);
@@ -259,6 +260,7 @@ app.post("/app/activities/:id/photos", async (c) => {
 
 app.get("/app/photos/:pid", async (c) => {
   requireUser(c);
+  if (!c.env.PHOTOS) return c.notFound();
   const p = await c.env.DB.prepare("SELECT r2_key,content_type FROM photos WHERE id=?").bind(c.req.param("pid")).first<any>();
   if (!p) return c.notFound();
   const obj = await c.env.PHOTOS.get(p.r2_key);

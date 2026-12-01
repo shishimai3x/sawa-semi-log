@@ -37,7 +37,20 @@ npm run dev
 http://localhost:8788 を開く。**最初にログインした人が自動で admin になる**（以降は招待制）。
 メール送信が未設定のあいだは、ログイン用リンクが画面にそのまま出る。
 
-## 本番へ出すとき
+## 本番
+
+**https://sawa-semi-log.202505q.workers.dev**
+
+デプロイ済み。D1（`sawa-semi-log`）と `SESSION_SECRET` は設定済み。
+残り2つ:
+
+- **R2 が未有効。** 写真だけ使えない。ダッシュボードで R2 を有効にしたあと
+  `npx wrangler r2 bucket create sawa-semi-log-photos` を実行し、`wrangler.jsonc` の
+  `r2_buckets` のコメントを外して再デプロイする
+- **メール送信が未設定。** `ENVIRONMENT` を `development` のままにしてあるので、
+  ログイン用リンクは画面に出る。Resend を設定して `production` に切り替える
+
+## はじめから作り直すとき
 
 Cloudflareにログインした状態で、上から順に。
 
