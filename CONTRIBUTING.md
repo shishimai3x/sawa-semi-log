@@ -24,9 +24,15 @@ Vercelに入っていない場合は `.env.local` を直接もらって置けば
 
 ## 2. 直す
 
+**先にブランチを切る。** AIに任せる前に切っておくと、main への誤爆が起きない。
+
 ```
+git switch main && git pull
 git switch -c なにを直すか
 ```
+
+AIエージェントに渡すときは、最初に `@README.md @SPEC.md を読んで` と言う。
+README の「変えてはいけないこと」を読ませないと、仕様を壊す提案をしてくる。
 
 - `app/` … 画面（Next.js App Router。ほぼ Server Components）
 - `components/` … 画面をまたいで使う部品
@@ -43,8 +49,13 @@ git switch -c なにを直すか
 git push -u origin なにを直すか
 ```
 
-GitHubでPull Requestを作る。VercelがPRごとにプレビューURLを作るので、
-そこで実物を見てからマージする。`main` に直接pushしない。
+```
+gh pr create
+```
+
+PRの説明に「何を・なぜ」と「AIに書かせた部分」を書く。
+VercelがPRごとにプレビューURLを作るので、**実物を開いてから**マージする。
+マージは本人以外が押す。`main` に直接pushしない。
 
 ## 気をつけること
 
