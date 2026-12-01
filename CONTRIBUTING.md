@@ -8,19 +8,23 @@ cd sawa-semi-log
 npm install
 ```
 
-環境変数はVercelから取る（Vercelプロジェクトに招待されている必要がある）。
+**本番の接続情報はもらわないこと。** 自分用のデータベースを作って動かす。
+無料で、カードもいらない。
+
+1. https://neon.tech に登録してプロジェクトを作る
+2. Connection string をコピー
+3. `cp .env.example .env.local` して `DATABASE_URL` に貼る
 
 ```
-npx vercel login
-npx vercel link --yes --project sawa-semi-log
-npx vercel env pull .env.local
+npm run db:push
+ALLOW_SEED=1 npm run db:seed
 npm run dev
 ```
 
-http://localhost:3000 を開く。
-`AUTH_BYPASS=1` のあいだはログイン不要で、「共同開発アカウント」として入る。
+http://localhost:3000 を開く。`AUTH_BYPASS=1` なのでログイン不要で入れる。
 
-Vercelに入っていない場合は `.env.local` を直接もらって置けば動く。
+本番のデータベースは触らない。自分のDBで作って、PRを出す。
+マージされたらVercelが本番にデプロイする。
 
 ## 2. 直す
 

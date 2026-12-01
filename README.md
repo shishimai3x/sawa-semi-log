@@ -32,16 +32,26 @@
 
 ## 開発
 
+**本番のデータベースは使わない。** 自分用のNeonを無料で作って動かす。
+
 ```
 npm install
-npx vercel link
-npx vercel env pull .env.local
+cp .env.example .env.local
+```
+
+https://neon.tech でプロジェクトを作り、Connection string を `.env.local` の
+`DATABASE_URL` に貼る。あとは、
+
+```
 npm run db:push
+ALLOW_SEED=1 npm run db:seed
 npm run dev
 ```
 
-http://localhost:3000 を開く。ローカルでは `APP_ENV` が production でないため、
-メール未設定でもログインリンクが画面に出る。
+http://localhost:3000 を開く。`AUTH_BYPASS=1` なのでログイン不要で入れる。
+
+Vercelは Hobby プランでメンバーを追加できないため、`vercel env pull` は
+オーナーだけが使う。他の人に接続情報を配る必要はない。
 
 ## 環境変数
 
