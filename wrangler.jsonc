@@ -1,0 +1,21 @@
+{
+  // 澤ゼミ活動ログ — Cloudflare Workers
+  "name": "sawa-semi-log",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": {
+    "APP_NAME": "澤ゼミ活動ログ",
+    "MEMBER_COUNT": "7",
+    "ENVIRONMENT": "development",
+    "MAIL_FROM": "noreply@example.com"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "sawa-semi-log", "database_id": "PLACEHOLDER" }
+  ],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "sawa-semi-log-photos" }
+  ]
+}

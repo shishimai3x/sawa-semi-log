@@ -1,0 +1,30 @@
+{
+  "name": "sawa-semi-log",
+  "version": "1.0.0",
+  "description": "澤ゼミの学び・記録を蓄積して共有する仕組み。設計中。",
+  "scripts": {
+    "dev": "wrangler dev --local --port 8788",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 execute sawa-semi-log --local --file=schema.sql",
+    "db:remote": "wrangler d1 execute sawa-semi-log --remote --file=schema.sql"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shishimai3x/sawa-semi-log.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/shishimai3x/sawa-semi-log/issues"
+  },
+  "homepage": "https://github.com/shishimai3x/sawa-semi-log#readme",
+  "dependencies": {
+    "hono": "^4.13.23"
+  },
+  "devDependencies": {
+    "wrangler": "^4.169.1"
+  },
+  "private": true
+}
