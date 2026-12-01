@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { BypassBanner } from "@/components/BypassBanner";
 
 export const metadata: Metadata = {
   title: { default: "澤ゼミ活動ログ", template: "%s — 澤ゼミ活動ログ" },
@@ -25,7 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700;900&family=Zen+Old+Mincho:wght@400;600&family=Inter:wght@400;500;600;700&display=swap"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <BypassBanner />
+        {children}
+      </body>
     </html>
   );
 }

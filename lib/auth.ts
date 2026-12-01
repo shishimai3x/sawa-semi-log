@@ -82,7 +82,18 @@ async function readSessionUserId(): Promise<string | null> {
   return userId;
 }
 
+/* 共同開発用のログインバイパス。AUTH_BYPASS=1 のあいだ、誰でも
+   「共同開発アカウント」として入れる。URLを知っている人は全員書き込めるので、
+   ゼミ生が実際に使いはじめる前に必ず切ること（画面上部に警告バーを出している） */
+export const BYPASS_EMAIL = "dev@sawa-semi-log.local";
+export const authBypassOn = () => process.env.AUTH_BYPASS === "1";
+
 export async function currentUser(): Promise<User | null> {
+  if (authBypassOn()) {
+    const rows = (await sql`
+      SELECT id, name, email, role FROM users WHERE email = ${BYPASS_EMAIL}`) as User[];
+    if (rows[0]) return rows[0];
+  }
   const id = await readSessionUserId();
   if (!id) return null;
   const rows = (await sql`SELECT id, name, email, role FROM users WHERE id = ${id} AND is_active`) as User[];
