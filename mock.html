@@ -273,6 +273,61 @@ input:focus,textarea:focus,select:focus{outline:none;background:var(--sheet);bor
   background:var(--ink);color:var(--sheet);font-size:12.5px;font-weight:500;line-height:1.55;
   padding:10px 16px;border-radius:13px;box-shadow:0 10px 26px -12px rgba(0,0,0,.5);animation:rise .2s ease-out}
 
+/* ════ 切替セグメント ════ */
+.seg{display:inline-flex;gap:2px;background:var(--raise);border-radius:11px;padding:3px;margin-bottom:14px}
+.seg button{font-size:12.5px;padding:6px 15px;border-radius:9px;color:var(--ink-3);transition:all .14s}
+.seg button[aria-pressed="true"]{background:var(--sheet);color:var(--ink);font-weight:700;
+  box-shadow:0 1px 3px -1px rgba(10,30,28,.22)}
+
+/* ════ カレンダー ════ */
+.calbar{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+.calbar .mo{flex:1;font-family:var(--num);font-size:19px;font-weight:700;letter-spacing:-.02em}
+.calbar .mo em{font-style:normal;font-size:12.5px;font-weight:600;color:var(--ink-3);margin-left:7px}
+.navb{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;color:var(--ink-2);
+  border:1px solid var(--rule);font-size:13px;transition:all .14s}
+.navb:hover{border-color:var(--ink-3);color:var(--ink)}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;margin-bottom:4px}
+.wk span{text-align:center;font-family:var(--num);font-size:9.5px;font-weight:700;letter-spacing:.07em;color:var(--ink-3)}
+.wk span.s{color:color-mix(in srgb,var(--flag) 70%,var(--ink-3))}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+.day{position:relative;aspect-ratio:1;border-radius:10px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;font-family:var(--num);font-size:13px;font-weight:500;color:var(--ink-2);
+  font-variant-numeric:tabular-nums;transition:background .14s}
+.day.out{visibility:hidden;pointer-events:none}
+.day.plain{cursor:default}
+.day:not(.out):not(.plain):hover{background:var(--raise)}
+.day.today{color:var(--accent);font-weight:700}
+.day.today::after{content:"";position:absolute;bottom:3px;width:13px;height:1.5px;border-radius:1px;background:var(--accent)}
+.day.miss{box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--flag) 50%,transparent)}
+.day.sel{background:var(--accent);color:var(--on-accent);font-weight:700;box-shadow:none}
+.day.sel::after{background:var(--on-accent)}
+.dots{display:flex;gap:2.5px;height:5px;align-items:center}
+.dots i{width:5px;height:5px;border-radius:50%;display:block}
+.dots i.a{background:var(--accent)}
+.dots i.l{background:var(--brass)}
+.dots i.g{background:none;box-shadow:inset 0 0 0 1.5px var(--flag)}
+.dots i.p{background:none;box-shadow:inset 0 0 0 1.5px var(--ink-3)}
+.day.sel .dots i.a,.day.sel .dots i.l{background:var(--on-accent)}
+.day.sel .dots i.g{box-shadow:inset 0 0 0 1.5px var(--on-accent)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:14px;padding-top:13px;border-top:1px solid var(--rule-2);
+  font-size:11.5px;color:var(--ink-3)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:6px;height:6px;border-radius:50%;flex:none}
+.legend i.a{background:var(--accent)}
+.legend i.l{background:var(--brass)}
+.legend i.g{box-shadow:inset 0 0 0 1.5px var(--flag)}
+.daypanel{margin-top:16px;padding-top:16px;border-top:1px solid var(--rule)}
+.dp-h{display:flex;align-items:baseline;gap:9px;margin-bottom:12px}
+.dp-h b{font-family:var(--num);font-size:16px;font-weight:700;letter-spacing:-.015em}
+.dp-h .tag{font-family:var(--num);font-size:9.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  padding:3px 7px;border-radius:5px}
+.dp-h .tag.plan{background:var(--flag-2);color:var(--flag)}
+.dp-h .tag.done{background:var(--accent-2);color:var(--accent)}
+.gap{border:1px dashed color-mix(in srgb,var(--flag) 40%,var(--rule));background:var(--flag-2);border-radius:12px;
+  padding:14px;display:flex;flex-direction:column;gap:11px}
+.gap p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.72}
+.gap .cta{background:var(--flag);color:#fff}
+
 /* ════ 右の設計注記 ════ */
 .notes{min-width:0;display:flex;flex-direction:column;gap:22px}
 .panel{min-width:0}
@@ -383,11 +438,15 @@ code{font-family:var(--num);font-size:11.5px;font-weight:600;background:var(--ra
 const TODAY="2026-12-01";
 const MEMBERS=7;              /* 仮の値 — SPEC 12章 #12 */
 const ME="あなた";
+/* ゼミ開催予定日。実運用ではカレンダー連携で入る想定（SPEC 12章 #14） */
+const SCHEDULE=["2026-10-31","2026-11-14","2026-11-21","2026-11-28","2026-12-05","2026-12-12","2026-12-19"];
+const WK=["日","月","火","水","木","金","土"];
 
 const state={
   role:"editor",
   view:{name:"home",id:null},
   filter:"all",
+  cal:{y:2026,m:12,sel:TODAY},
   drafts:{},
   items:[
     {id:"a8",type:"activity",date:"2026-11-28",title:"第8回ゼミ",place:"教室△△",visibility:"internal",
@@ -458,7 +517,7 @@ function learnCard(l,link){
 function renderHome(){
   $("back").hidden=true; $("barTitle").textContent="澤ゼミ活動ログ"; $("fab").hidden=false;
   const td=todos();
-  let h="";
+  let h=seg("home");
   if(td.length){
     h+='<div class="todo"><div class="todo-h"><span class="dot"></span>未記入の振り返りが '+td.length+'件</div><div class="todo-row">'
       +td.map(a=>'<button class="todo-chip" data-go="'+a.id+'"><span class="tnum">'+md(a.date)+'</span>'+esc(a.title)+'</button>').join("")
@@ -571,7 +630,7 @@ function openSheet(type){
     title="活動ログを追加";
     why="必須は日付・タイトル・3行要約の3つだけ。写真や来訪者はあとから足せます。";
     body='<div class="field"><label>Date <span class="jp">日付</span><span class="req">必須</span></label>'
-      +'<input type="date" id="f_date" value="'+TODAY+'"></div>'
+      +'<input type="date" id="f_date" value="'+(state.newDate||TODAY)+'"></div>'
       +'<div class="field"><label>Title <span class="jp">タイトル</span><span class="req">必須</span></label>'
       +'<input id="f_title" placeholder="第9回ゼミ" autocomplete="off"></div>'
       +'<div class="field"><label>Summary <span class="jp">3行要約</span><span class="req">必須</span></label>'
@@ -681,6 +740,7 @@ function commit(type,a,nPhoto){
       photos:Array.from({length:nPhoto},(_,i)=>({id:id+"p"+i,n:i+1,consent:false})),
       visitors:$("f_visitor").value.trim()?[{name:$("f_visitor").value.trim(),org:"所属未登録",title:"—",count:1}]:[],
       learnings:[],reflections:[]});
+    state.newDate=null;
     closeSheet(true,type); state.view={name:"detail",id:id}; render();
     toast("内部のみで保存しました。続けて振り返りを書けます");
     return;
@@ -715,9 +775,136 @@ function commit(type,a,nPhoto){
   }
 }
 
-function render(){ state.view.name==="home"?renderHome():renderDetail(state.view.id); }
+function seg(cur){
+  return '<div class="seg">'
+    +'<button data-view="home" aria-pressed="'+(cur==="home")+'">タイムライン</button>'
+    +'<button data-view="cal" aria-pressed="'+(cur==="cal")+'">カレンダー</button></div>';
+}
+const iso=(y,m,d)=>y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");
+function dayInfo(ds){
+  return {
+    acts:state.items.filter(i=>i.type==="activity"&&i.date===ds),
+    lrn:state.items.filter(i=>i.type==="learning"&&i.date===ds),
+    planned:SCHEDULE.indexOf(ds)>=0
+  };
+}
+
+/* ────── M9 カレンダー ────── */
+function renderCal(){
+  $("back").hidden=true; $("barTitle").textContent="澤ゼミ活動ログ"; $("fab").hidden=false;
+  const y=state.cal.y, m=state.cal.m;
+  const first=new Date(y,m-1,1).getDay(), days=new Date(y,m,0).getDate();
+  let gaps=0;
+  let h=seg("cal");
+
+  h+='<div class="calbar"><div class="mo">'+y+'. '+String(m).padStart(2,"0")+'<em>'+m+'月</em></div>'
+    +'<button class="navb" data-cal="-1" aria-label="前の月">←</button>'
+    +'<button class="navb" data-cal="1" aria-label="次の月">→</button></div>';
+
+  h+='<div class="wk">'+WK.map((w,i)=>'<span'+(i===0||i===6?' class="s"':'')+'>'+w+'</span>').join("")+'</div>';
+
+  h+='<div class="grid">';
+  for(let i=0;i<first;i++)h+='<div class="day out"></div>';
+  for(let d=1;d<=days;d++){
+    const ds=iso(y,m,d), inf=dayInfo(ds);
+    const miss=inf.planned&&!inf.acts.length;
+    if(miss&&ds<=TODAY)gaps++;
+    const unwritten=inf.acts.some(a=>!mine(a));
+    const plain=!inf.acts.length&&!inf.lrn.length&&!inf.planned;
+    let dots="";
+    if(inf.acts.length)dots+='<i class="a"></i>';
+    if(inf.lrn.length)dots+='<i class="l"></i>';
+    if(unwritten||(miss&&ds<=TODAY))dots+='<i class="g"></i>';
+    else if(miss)dots+='<i class="p"></i>';
+    const cls=["day"];
+    if(ds===TODAY)cls.push("today");
+    if(miss&&ds<=TODAY)cls.push("miss");
+    if(ds===state.cal.sel)cls.push("sel");
+    if(plain)cls.push("plain");
+    h+='<button class="'+cls.join(" ")+'" data-day="'+ds+'"'+(plain?' tabindex="-1"':'')+'>'
+      +d+'<span class="dots">'+dots+'</span></button>';
+  }
+  h+='</div>';
+
+  h+='<div class="legend">'
+    +'<span><i class="a"></i>活動ログあり</span>'
+    +'<span><i class="l"></i>学びのみ</span>'
+    +'<span><i class="g"></i>記録の抜け・未記入</span>'
+    +'<span><i class="p"></i>この先のゼミ開催日</span></div>';
+
+  /* 選択日 */
+  const ds=state.cal.sel, inf=ds?dayInfo(ds):null;
+  h+='<div class="daypanel">';
+  if(!inf){
+    h+='<p class="empty">日付を選ぶと、その日の記録が出ます。</p>';
+  }else{
+    const p=parts(ds);
+    h+='<div class="dp-h"><b>'+p.m+'/'+p.d+'</b>'
+      +(inf.planned?'<span class="tag '+(inf.acts.length?"done":"plan")+'">'
+        +(inf.acts.length?"記録あり":"ゼミ開催日")+'</span>':'')+'</div>';
+    if(inf.acts.length){
+      h+=inf.acts.map(a=>'<button class="card" data-go="'+a.id+'">'
+        +'<div class="chead"><span class="ctitle">'+esc(a.title)+'</span>'
+        +'<span class="badge '+(a.visibility==="public"?"pub":"int")+'">'
+        +(a.visibility==="public"?"公開":"内部")+'</span></div>'
+        +'<p class="sum">'+esc(a.summary)+'</p>'
+        +'<div class="cfoot"><span class="mini">'+meter(a)+'<span class="tnum">'
+        +a.reflections.length+'/'+MEMBERS+'</span></span>'
+        +(!mine(a)?'<span class="youtag">あなた未記入</span>':'')+'</div></button>').join("");
+    }
+    if(inf.lrn.length){
+      h+='<div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">'
+        +inf.lrn.map(i=>learnCard(i.learn,false)).join("")+'</div>';
+    }
+    if(!inf.acts.length){
+      if(inf.planned&&ds<=TODAY){
+        h+='<div class="gap"><p>この日はゼミがありましたが、活動ログがまだありません。</p>'
+          +'<button class="cta" data-newday="'+ds+'">この日の活動ログを作る</button></div>';
+      }else if(inf.planned){
+        h+='<p class="empty">この先のゼミ開催日です。終わったらここから活動ログを作れます。</p>';
+      }else if(!inf.lrn.length){
+        h+='<p class="empty">この日の記録はありません。</p>';
+      }
+    }
+  }
+  h+='</div>';
+
+  if(gaps){
+    h=h.replace('<div class="calbar">',
+      '<div class="todo"><div class="todo-h"><span class="dot"></span>この月に記録の抜けが '+gaps+'日</div>'
+      +'<div class="todo-row"><button class="todo-chip" data-jumpgap="1">抜けている日に移動</button></div></div>'
+      +'<div class="calbar">');
+  }
+  screen.innerHTML=h; scroll.scrollTop=0;
+}
+
+function render(){
+  if(state.view.name==="cal")return renderCal();
+  return state.view.name==="home"?renderHome():renderDetail(state.view.id);
+}
 
 screen.addEventListener("click",e=>{
+  const vw=e.target.closest("[data-view]");
+  if(vw){state.view={name:vw.dataset.view,id:null};return render();}
+  const nv=e.target.closest("[data-cal]");
+  if(nv){
+    let m=state.cal.m+(+nv.dataset.cal), y=state.cal.y;
+    if(m<1){m=12;y--;} if(m>12){m=1;y++;}
+    state.cal.y=y;state.cal.m=m;state.cal.sel=null;return renderCal();
+  }
+  const dy=e.target.closest("[data-day]");
+  if(dy){state.cal.sel=state.cal.sel===dy.dataset.day?null:dy.dataset.day;return renderCal();}
+  const jg=e.target.closest("[data-jumpgap]");
+  if(jg){
+    const y=state.cal.y,m=state.cal.m,n=new Date(y,m,0).getDate();
+    for(let d=1;d<=n;d++){
+      const ds=iso(y,m,d),inf=dayInfo(ds);
+      if(inf.planned&&!inf.acts.length&&ds<=TODAY){state.cal.sel=ds;break;}
+    }
+    return renderCal();
+  }
+  const nd=e.target.closest("[data-newday]");
+  if(nd){state.newDate=nd.dataset.newday;return openSheet("activity");}
   const go=e.target.closest("[data-go]");
   if(go){state.view={name:"detail",id:go.dataset.go};return render();}
   const f=e.target.closest("[data-f]");
@@ -734,7 +921,7 @@ screen.addEventListener("keydown",e=>{
   if((e.key==="Enter"||e.key===" ")&&e.target.closest("[data-consent]")){e.preventDefault();e.target.click();}
 });
 $("back").addEventListener("click",()=>{state.view={name:"home",id:null};render();});
-$("fab").addEventListener("click",()=>openSheet("activity"));
+$("fab").addEventListener("click",()=>{state.newDate=null;openSheet("activity");});
 $("searchBtn").addEventListener("click",()=>toast("検索（M4）はフェーズ2。このモックには入っていません"));
 $("roleBtn").addEventListener("click",()=>{
   state.role=state.role==="editor"?"member":"editor";
